@@ -6,6 +6,4 @@ Tasks can be added, marked complete, filtered, and saved in the browser with `lo
 
 Open `index.html` directly in a browser to use it.
 
-## Scheduled check
-
-GitHub Actions runs a small feature smoke check every five minutes. You can also run it manually from the Actions tab with **Run workflow**.
+The Factory scheduled automation and its check instructions are documented in [`FACTORY_AUTOMATION.md`](./FACTORY_AUTOMATION.md).
