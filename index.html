@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5f0">
+    <title>Little List — A simple todo app</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #242722;
+        background: #f7f5f0;
+        font-synthesis: none;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; padding: 48px 20px; }
+      main { width: min(100%, 620px); margin: 0 auto; }
+      .eyebrow { color: #75806d; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+      h1 { margin: 10px 0 8px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(40px, 8vw, 58px); font-weight: 500; letter-spacing: -.05em; }
+      .intro { margin: 0; color: #71756e; font-size: 15px; }
+      .card { margin-top: 32px; padding: 24px; border: 1px solid #e8e5dc; border-radius: 18px; background: #fffefa; box-shadow: 0 12px 35px #39392a0a; }
+      form { display: flex; gap: 10px; }
+      input { min-width: 0; flex: 1; padding: 13px 15px; border: 1px solid #e1dfd7; border-radius: 10px; background: #fff; color: inherit; font: inherit; outline: none; }
+      input:focus { border-color: #7d8c6b; box-shadow: 0 0 0 3px #7d8c6b20; }
+      button { border: 0; border-radius: 10px; background: #506342; color: white; cursor: pointer; font: inherit; font-weight: 650; }
+      button:hover { background: #405333; }
+      .add { padding: 0 18px; }
+      .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
+      .count { color: #787b73; font-size: 13px; }
+      .filters { display: flex; gap: 4px; padding: 3px; border-radius: 9px; background: #f1efe8; }
+      .filter { padding: 7px 10px; border-radius: 7px; background: transparent; color: #70736c; font-size: 12px; }
+      .filter:hover { background: #e8e6dd; }
+      .filter[aria-pressed="true"] { background: white; color: #384331; box-shadow: 0 1px 3px #00000012; }
+      ul { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+      li { display: flex; align-items: center; gap: 12px; padding: 13px 12px; border: 1px solid #eeece5; border-radius: 11px; }
+      .toggle { display: grid; width: 21px; height: 21px; flex: 0 0 21px; place-items: center; border: 1px solid #d5d8ce; border-radius: 50%; background: white; color: white; }
+      li.done .toggle { border-color: #748663; background: #748663; }
+      .task { flex: 1; overflow-wrap: anywhere; }
+      li.done .task { color: #999c93; text-decoration: line-through; }
+      .remove { padding: 6px 9px; background: transparent; color: #92958d; font-size: 12px; }
+      .remove:hover { background: #f8ece8; color: #a44c3d; }
+      .empty { padding: 22px 4px 8px; color: #92958d; font-size: 14px; text-align: center; }
+      footer { margin-top: 18px; color: #93958f; font-size: 12px; text-align: center; }
+      @media (max-width: 480px) { body { padding: 32px 16px; } .card { padding: 18px; } .add { padding: 0 13px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">A little more focus</div>
+      <h1>Little List</h1>
+      <p class="intro">A calm place to keep track of what matters today.</p>
+
+      <section class="card" aria-label="Todo list">
+        <form id="task-form">
+          <input id="task-input" aria-label="New task" placeholder="What needs doing?" maxlength="160" autocomplete="off" required>
+          <button class="add" type="submit">Add task</button>
+        </form>
+        <div class="toolbar">
+          <span class="count" id="count" aria-live="polite"></span>
+          <div class="filters" aria-label="Filter tasks">
+            <button class="filter" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="filter" type="button" data-filter="active" aria-pressed="false">To do</button>
+            <button class="filter" type="button" data-filter="done" aria-pressed="false">Done</button>
+          </div>
+        </div>
+        <ul id="tasks"></ul>
+        <div class="empty" id="empty">You're all caught up. Add a task to get started.</div>
+      </section>
+      <footer>Your list stays saved in this browser.</footer>
+    </main>
+    <script>
+      const STORAGE_KEY = "little-list-tasks";
+      const form = document.querySelector("#task-form");
+      const input = document.querySelector("#task-input");
+      const list = document.querySelector("#tasks");
+      const count = document.querySelector("#count");
+      const empty = document.querySelector("#empty");
+      let tasks = [];
+      let filter = "all";
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        if (Array.isArray(saved)) tasks = saved.filter(task =>
+          task && typeof task.id === "string" && typeof task.text === "string" && typeof task.done === "boolean"
+        );
+      } catch {
+        tasks = [];
+      }
+
+      function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      }
+
+      function render() {
+        list.replaceChildren();
+        const visible = tasks.filter(task =>
+          filter === "all" || (filter === "active" && !task.done) || (filter === "done" && task.done)
+        );
+        for (const task of visible) {
+          const row = document.createElement("li");
+          row.classList.toggle("done", task.done);
+
+          const toggle = document.createElement("button");
+          toggle.className = "toggle";
+          toggle.type = "button";
+          toggle.setAttribute("aria-label", task.done ? "Mark task as not done" : "Mark task as done");
+          toggle.textContent = task.done ? "✓" : "";
+          toggle.addEventListener("click", () => {
+            task.done = !task.done;
+            save();
+            render();
+          });
+
+          const text = document.createElement("span");
+          text.className = "task";
+          text.textContent = task.text;
+
+          const remove = document.createElement("button");
+          remove.className = "remove";
+          remove.type = "button";
+          remove.textContent = "Remove";
+          remove.setAttribute("aria-label", `Remove ${task.text}`);
+          remove.addEventListener("click", () => {
+            tasks = tasks.filter(item => item.id !== task.id);
+            save();
+            render();
+          });
+
+          row.append(toggle, text, remove);
+          list.append(row);
+        }
+        const remaining = tasks.filter(task => !task.done).length;
+        count.textContent = `${remaining} ${remaining === 1 ? "task" : "tasks"} left`;
+        empty.hidden = visible.length > 0;
+        for (const button of document.querySelectorAll(".filter")) {
+          button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+        }
+      }
+
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        tasks.unshift({ id: crypto.randomUUID(), text, done: false });
+        save();
+        render();
+        form.reset();
+        input.focus();
+      });
+
+      document.querySelectorAll(".filter").forEach(button => {
+        button.addEventListener("click", () => {
+          filter = button.dataset.filter;
+          render();
+        });
+      });
+
+      render();
+    </script>
+  </body>
+</html>
